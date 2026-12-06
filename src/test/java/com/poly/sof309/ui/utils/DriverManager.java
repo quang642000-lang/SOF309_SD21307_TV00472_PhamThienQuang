@@ -30,12 +30,14 @@ public final class DriverManager {
         options.addArguments("--window-size=1920,1080");
         options.addArguments("--remote-allow-origins=*");
 
-        boolean isHeadless = Boolean.parseBoolean(System.getenv("CI"))
+        String ciEnv = System.getenv("CI");
+        boolean isHeadless = (ciEnv != null && !ciEnv.trim().isEmpty() && !ciEnv.equalsIgnoreCase("false"))
                 || Boolean.parseBoolean(System.getProperty("headless", "false"));
         if (isHeadless) {
             options.addArguments("--headless=new");
             options.addArguments("--no-sandbox");
             options.addArguments("--disable-dev-shm-usage");
+            options.addArguments("--disable-gpu");
         }
 
         WebDriver driver = new ChromeDriver(options);

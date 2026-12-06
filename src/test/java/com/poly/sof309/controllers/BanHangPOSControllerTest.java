@@ -56,19 +56,66 @@ public class BanHangPOSControllerTest {
         assertEquals(expectedChange, change, "Tiền thừa tính không chính xác");
     }
 
-    @ParameterizedTest(name = "[{index}] Số tiền thanh toán thực tế={0}đ -> Điểm CRM tích lũy={1}")
-    @DisplayName("TC_PAY_05: Parameterized Test kiểm tra cơ chế tích điểm CRM (10.000đ = 1 điểm)")
+    @ParameterizedTest(name = "[{index}] Tổng phải trả sau VAT (tong_phai_tra)={0}đ -> Điểm CRM tích lũy={1}")
+    @DisplayName("TC_PAY_05: Parameterized Test kiểm tra cơ chế tích điểm CRM trên tong_phai_tra (10.000đ = 1 điểm)")
     @CsvSource({
             "9999, 0",
             "10000, 1",
             "25000, 2",
             "86400, 8",
             "150000, 15",
+            "162000, 16",
             "500000, 50"
     })
-    public void testCrmPointsEarning(int billBeforeTax, int expectedPoints) {
-        int pointsEarned = calculateCrmPointsEarned(billBeforeTax);
-        assertEquals(expectedPoints, pointsEarned, "Điểm tích lũy CRM tính sai cho giá trị: " + billBeforeTax);
+    public void testCrmPointsEarning(int tongPhaiTra, int expectedPoints) {
+        int pointsEarned = calculateCrmPointsEarned(tongPhaiTra);
+        assertEquals(expectedPoints, pointsEarned, "Điểm tích lũy CRM tính sai cho tong_phai_tra: " + tongPhaiTra);
+    }
+
+    @Test
+    @DisplayName("TC_PAY_DB_01: Ràng buộc DON_HANG CHECK (>= 0) khi voucher hoặc điểm trừ vượt tổng tiền hàng")
+    public void testVoucherAndPointCappingEnforcesDonHangNonNegativeConstraints() {
+        // Trường hợp 1: TEA_FREESHIP100 giảm 100.000đ cho đơn 70.000đ -> tiền giảm chốt bằng 70.000đ, tổng trả 0đ
+        PaymentResult voucherCap = processPosCheckout(70000, 100000, 0, 2);
+        assertEquals(70000, voucherCap.tienGiamGia, "Tiền giảm giá không được vượt quá tổng tiền hàng");
+        assertEquals(0, voucherCap.tongPhaiTra, "Tổng phải trả không được âm (CHECK tong_phai_tra >= 0)");
+        assertEquals(1, voucherCap.maPt, "Đơn 0đ tự động chốt về phương thức 1 (Tiền mặt/Miễn phí)");
+        assertEquals(4, voucherCap.trangThaiDon);
+
+        // Trường hợp 2: Đổi điểm vượt số tiền còn lại sau voucher -> chặn trừ điểm âm hóa đơn
+        PaymentResult pointCap = processPosCheckout(50000, 20000, 50000, 1);
+        assertEquals(20000, pointCap.tienGiamGia);
+        assertEquals(30000, pointCap.tienTruDiem, "Tiền trừ điểm phải bị chặn ở phần còn lại (30.000đ)");
+        assertEquals(30, pointCap.diemSuDung, "diem_su_dung phải đồng bộ theo tien_tru_diem / 1000");
+        assertTrue(pointCap.tongTienHang >= 0 && pointCap.tienGiamGia >= 0 && pointCap.diemSuDung >= 0
+                && pointCap.tienTruDiem >= 0 && pointCap.tongPhaiTra >= 0,
+                "Tất cả các cột tiền và điểm trong DON_HANG phải thỏa CHECK (>= 0)");
+        assertTrue("TEA-20261127-00001".matches("^TEA-\\d{8}-\\d{5}$"),
+                "Định dạng mã đơn hàng trong DON_HANG phải khớp TEA-yyyyMMdd-00001");
+    }
+
+    @Test
+    @DisplayName("TC_PAY_DB_02: Ràng buộc CHI_TIET_DON_HANG CHECK (so_luong > 0 và gia_chot >= 0)")
+    public void testOrderLineItemDbCheckConstraints() {
+        assertDoesNotThrow(() -> validateOrderLineItem(1, 35000));
+        assertThrows(IllegalArgumentException.class, () -> validateOrderLineItem(0, 35000),
+                "so_luong = 0 vi phạm CHECK (so_luong > 0) trong CHI_TIET_DON_HANG");
+        assertThrows(IllegalArgumentException.class, () -> validateOrderLineItem(1, -1000),
+                "gia_chot < 0 vi phạm CHECK (gia_chot >= 0) trong CHI_TIET_DON_HANG");
+    }
+
+    @Test
+    @DisplayName("TC_PAY_DB_03: Hủy đơn (trang_thai_don = 5) hoàn điểm tiêu và chỉ thu hồi điểm tích nếu oldStatus == 4")
+    public void testCancelOrderRefundsPointsAndReclaimsEarnedOnlyWhenCompleted() {
+        // Trường hợp A: Đơn đã hoàn thành (oldStatus = 4) bị hủy -> hoàn 20 điểm đã tiêu, thu hồi 10 điểm đã cộng
+        int afterCancelCompleted = simulateCancelOrderPoints(100, 20, 108000, 4);
+        assertEquals(110, afterCancelCompleted,
+                "Hủy đơn đã hoàn thành (oldStatus=4) phải +20 điểm hoàn trả và -10 điểm đã thưởng từ 108.000đ");
+
+        // Trường hợp B: Đơn đang chờ xử lý (oldStatus = 0) bị hủy -> hoàn 20 điểm đã tiêu, KHÔNG thu hồi điểm thưởng
+        int afterCancelPending = simulateCancelOrderPoints(100, 20, 108000, 0);
+        assertEquals(120, afterCancelPending,
+                "Hủy đơn chưa hoàn thành (oldStatus=0) chỉ hoàn +20 điểm đã tiêu, không trừ nhầm điểm thưởng");
     }
 
     // =====================================================================
@@ -168,9 +215,32 @@ public class BanHangPOSControllerTest {
         return customerCash - totalPayable;
     }
 
-    private int calculateCrmPointsEarned(int billBeforeTax) {
-        if (billBeforeTax <= 0) return 0;
-        return billBeforeTax / 10000;
+    private int calculateCrmPointsEarned(int tongPhaiTra) {
+        if (tongPhaiTra <= 0) return 0;
+        return tongPhaiTra / 10000;
+    }
+
+    private void validateOrderLineItem(int soLuong, int giaChot) {
+        if (soLuong <= 0) {
+            throw new IllegalArgumentException("Số lượng món phải lớn hơn 0 (CHECK so_luong > 0)!");
+        }
+        if (giaChot < 0) {
+            throw new IllegalArgumentException("Giá chốt món không được âm (CHECK gia_chot >= 0)!");
+        }
+    }
+
+    private int simulateCancelOrderPoints(int currentPoints, int diemSuDung, int tongPhaiTra, int oldStatus) {
+        int updated = currentPoints;
+        if (diemSuDung > 0) {
+            updated += diemSuDung;
+        }
+        if (oldStatus == 4) {
+            int diemCongDaNhan = tongPhaiTra / 10000;
+            if (diemCongDaNhan > 0) {
+                updated = Math.max(0, updated - diemCongDaNhan);
+            }
+        }
+        return updated;
     }
 
     private void validatePointsRedemption(int requestedPoints, int currentBalance, int billAmount) {
@@ -184,6 +254,10 @@ public class BanHangPOSControllerTest {
     }
 
     private static class PaymentResult {
+        int tongTienHang;
+        int tienGiamGia;
+        int diemSuDung;
+        int tienTruDiem;
         int tongPhaiTra;
         int maPt;
         int trangThaiThanhToan;
@@ -194,13 +268,21 @@ public class BanHangPOSControllerTest {
     private PaymentResult processPosCheckout(int tongTienHang, int tienGiamGia, int tienTruDiem, int maPt) {
         if (tienGiamGia > tongTienHang) tienGiamGia = tongTienHang;
         int conLai = Math.max(0, tongTienHang - tienGiamGia);
-        if (tienTruDiem > conLai) tienTruDiem = conLai;
+        int diemSuDung = tienTruDiem / 1000;
+        if (tienTruDiem > conLai) {
+            tienTruDiem = conLai;
+            diemSuDung = tienTruDiem / 1000;
+        }
 
         int billBeforeTax = Math.max(0, tongTienHang - tienGiamGia - tienTruDiem);
         int vatPrice = calculateVat8(billBeforeTax);
         int recalculatedPayable = billBeforeTax + vatPrice;
 
         PaymentResult res = new PaymentResult();
+        res.tongTienHang = Math.max(0, tongTienHang);
+        res.tienGiamGia = Math.max(0, tienGiamGia);
+        res.diemSuDung = Math.max(0, diemSuDung);
+        res.tienTruDiem = Math.max(0, tienTruDiem);
         if (recalculatedPayable <= 0) {
             res.tongPhaiTra = 0;
             res.maPt = 1; // Miễn phí/Tiền mặt

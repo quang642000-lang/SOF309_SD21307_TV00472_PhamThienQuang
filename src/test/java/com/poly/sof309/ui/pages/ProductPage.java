@@ -176,6 +176,15 @@ public class ProductPage extends BasePage {
         }
     }
 
+    public boolean isProductNotDisplayed(String productName) {
+        searchProduct(productName);
+        try {
+            return wait.until(ExpectedConditions.invisibilityOfElementLocated(rowByProductName(productName)));
+        } catch (TimeoutException e) {
+            return false;
+        }
+    }
+
     public ProductPage clickEditProduct(String productName) {
         searchProduct(productName);
         waitForVisibility(rowByProductName(productName));

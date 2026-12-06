@@ -1,5 +1,6 @@
 package com.poly.sof309.controllers;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -7,7 +8,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,6 +25,21 @@ import static org.junit.jupiter.api.Assertions.*;
  * =========================================================================
  */
 public class SanPhamControllerTest {
+
+    private Set<String> existingProductNamesNormalized;
+
+    @BeforeEach
+    public void setUp() {
+        // 6 sản phẩm seed chuẩn trong src/main/resources/database/schema.sql
+        existingProductNamesNormalized = new HashSet<>(Arrays.asList(
+                "trà sữa trân châu hoàng gia",
+                "trà đào cam sả tươi mát",
+                "trà ô long sen vàng macchiato",
+                "trà sữa nướng matcha nhật bản",
+                "cà phê muối cổ điển",
+                "matcha đá xay hạnh nhân"
+        ));
+    }
 
     // =====================================================================
     // 1. PARAMETERIZED TESTS: KIỂM TRA BIÊN FORM TẠO MÓN NƯỚC MỚI
@@ -105,6 +124,52 @@ public class SanPhamControllerTest {
                 "Sản phẩm chưa từng có hóa đơn được phép HARD DELETE xóa hoàn toàn khỏi CSDL!");
     }
 
+    @Test
+    @DisplayName("TC_PROD_DB_01: Ràng buộc UNIQUE ten_sp trong SAN_PHAM (không phân biệt hoa thường)")
+    public void testDuplicateProductNameViolatesUniqueConstraint() {
+        List<SizeConfig> sizes = Arrays.asList(new SizeConfig(1, 35000, true));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> {
+            createProductWithUniqueNameCheck("trà sữa trân châu hoàng gia", "DM00001", sizes);
+        }, "Tên sản phẩm trùng với seed data trong SAN_PHAM phải bị từ chối bởi UNIQUE constraint");
+
+        assertTrue(ex.getMessage().contains("đã tồn tại"));
+    }
+
+    @Test
+    @DisplayName("TC_PROD_DB_02: Cập nhật sản phẩm phải bật 'Mở bán' ít nhất 1 kích cỡ (SanPhamController)")
+    public void testUpdateProductRequiresAtLeastOneActiveSize() {
+        List<SizeConfig> allDisabled = Arrays.asList(
+                new SizeConfig(1, 35000, false),
+                new SizeConfig(2, 45000, false)
+        );
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> {
+            validateUpdateActiveSizes(allDisabled);
+        });
+        assertTrue(ex.getMessage().contains("bật nút gạt 'Mở bán' cho ít nhất một mốc kích cỡ"));
+
+        List<SizeConfig> oneActive = Arrays.asList(
+                new SizeConfig(1, 35000, false),
+                new SizeConfig(2, 45000, true)
+        );
+        assertDoesNotThrow(() -> validateUpdateActiveSizes(oneActive));
+    }
+
+    @ParameterizedTest(name = "[{index}] CHI_TIET_DON_HANG={0}, CHI_TIET_GIO_HANG={1} -> Xử lý={2}")
+    @DisplayName("TC_PROD_DB_03: Bỏ chọn size khi sửa kiểm tra cả CHI_TIET_DON_HANG và CHI_TIET_GIO_HANG")
+    @CsvSource({
+            "true, false, SOFT_DELETE",
+            "false, true, SOFT_DELETE",
+            "true, true, SOFT_DELETE",
+            "false, false, HARD_DELETE"
+    })
+    public void testRemoveSizeVariantChecksBothOrderAndCartHistory(boolean inOrderDetail, boolean inCartDetail,
+                                                                   DeleteType expectedType) {
+        DeleteAction action = resolveSizeVariantDeleteAction(inOrderDetail, inCartDetail);
+        assertEquals(expectedType, action.type,
+                "Xóa biến thể kích cỡ phải kiểm tra đủ cả CHI_TIET_DON_HANG và CHI_TIET_GIO_HANG theo SanPhamServiceImpl");
+    }
+
     // =====================================================================
     // 4. TIMEOUT TEST: XỬ LÝ LỌC VÀ TÌM KIẾM SẢN PHẨM DƯỚI 2 GIÂY
     // =====================================================================
@@ -138,10 +203,38 @@ public class SanPhamControllerTest {
     private static class SizeConfig {
         int maSize;
         int giaBan;
+        boolean trangThai;
+
         SizeConfig(int maSize, int giaBan) {
+            this(maSize, giaBan, true);
+        }
+
+        SizeConfig(int maSize, int giaBan, boolean trangThai) {
             this.maSize = maSize;
             this.giaBan = giaBan;
+            this.trangThai = trangThai;
         }
+    }
+
+    private void createProductWithUniqueNameCheck(String tenSp, String maDm, List<SizeConfig> sizes) {
+        createProductWithSizes(tenSp, maDm, sizes);
+        if (existingProductNamesNormalized.contains(tenSp.trim().toLowerCase())) {
+            throw new IllegalArgumentException("Tên đồ uống '" + tenSp + "' đã tồn tại (vi phạm UNIQUE ten_sp)!");
+        }
+    }
+
+    private void validateUpdateActiveSizes(List<SizeConfig> sizes) {
+        boolean hasActiveSize = sizes != null && sizes.stream().anyMatch(sz -> sz.trangThai);
+        if (!hasActiveSize) {
+            throw new IllegalArgumentException("Lỗi cấu hình: Sản phẩm bắt buộc phải bật nút gạt 'Mở bán' cho ít nhất một mốc kích cỡ!");
+        }
+    }
+
+    private DeleteAction resolveSizeVariantDeleteAction(boolean inOrderDetail, boolean inCartDetail) {
+        if (inOrderDetail || inCartDetail) {
+            return new DeleteAction(DeleteType.SOFT_DELETE, false);
+        }
+        return new DeleteAction(DeleteType.HARD_DELETE, false);
     }
 
     private void createProductWithSizes(String tenSp, String maDm, List<SizeConfig> sizes) {

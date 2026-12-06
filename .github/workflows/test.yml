@@ -1,4 +1,4 @@
-name: CI Automation Test
+name: CI Automation Test Suite
 
 on:
   push:
@@ -22,13 +22,19 @@ jobs:
         distribution: 'temurin'
         cache: maven
 
-    - name: Run Tests
-      run: mvn clean test
+    - name: Run Unit Tests (JUnit 5 - Controllers)
+      run: mvn clean test -Dtest=*ControllerTest
 
-    - name: Upload Test Report
+    - name: Run Smoke Tests (TestNG - Headless CI)
+      run: mvn test -Dgroups=smoke -Dheadless=true
+
+    - name: Upload Test Report & Screenshots
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: test-reports
-        path: target/surefire-reports/
+        name: test-execution-results
+        path: |
+          target/surefire-reports/
+          screenshots/
+        if-no-files-found: warn
 

@@ -151,7 +151,7 @@ public class CrudTest extends BaseUiTest {
 
         Assert.assertTrue(productPage.waitForResultMsg("harddeletesuccess"),
                 "Sản phẩm chưa từng có hóa đơn phải được Hard Delete và trả về msg=harddeletesuccess");
-        Assert.assertFalse(productPage.isProductDisplayed(updatedProductName),
+        Assert.assertTrue(productPage.isProductNotDisplayed(updatedProductName),
                 "Sản phẩm sau khi Hard Delete không được xuất hiện lại trong bảng");
     }
 }

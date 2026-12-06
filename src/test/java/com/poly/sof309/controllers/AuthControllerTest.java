@@ -31,17 +31,28 @@ public class AuthControllerTest {
     private ConcurrentHashMap<String, Long> lockTimeouts;
     private Set<String> existingPhones;
     private Set<String> existingEmails;
+    private Set<String> existingStaffUsernames;
+    private Set<String> existingStaffPhones;
+    private Set<String> existingStaffEmails;
 
     @BeforeEach
     public void setUp() {
         failedAttempts = new ConcurrentHashMap<>();
         lockTimeouts = new ConcurrentHashMap<>();
-        // Dữ liệu seed thực tế từ schema.sql
+        // Dữ liệu seed KHACH_HANG từ schema.sql
         existingPhones = new HashSet<>(Arrays.asList("0909999999", "0346406405", "0977112233"));
         existingEmails = new HashSet<>(Arrays.asList(
                 "khach_vip@gmail.com",
                 "quang_customer@gmail.com",
                 "test.crm.teapos@gmail.com"
+        ));
+        // Dữ liệu seed NHAN_VIEN từ schema.sql
+        existingStaffUsernames = new HashSet<>(Arrays.asList("admin", "staff", "admin1"));
+        existingStaffPhones = new HashSet<>(Arrays.asList("0346406405", "0912345678", "0988776655"));
+        existingStaffEmails = new HashSet<>(Arrays.asList(
+                "quang642000@gmail.com",
+                "staff@teapos.vn",
+                "kiet.tran@teapos.vn"
         ));
     }
 
@@ -174,6 +185,52 @@ public class AuthControllerTest {
         assertTrue(redirectUrl.startsWith("/"), "URL điều hướng phải là đường dẫn hợp lệ");
     }
 
+    @Test
+    @DisplayName("TC_AUTH_DB_01: Ràng buộc UNIQUE bảng NHAN_VIEN (ten_dang_nhap, so_dien_thoai, email)")
+    public void testStaffUniqueConstraintsThrowsException() {
+        assertThrows(IllegalArgumentException.class,
+                () -> validateNewStaffUniqueness("staff", "0999000111", "new_staff@teapos.vn"),
+                "Trùng ten_dang_nhap trong NHAN_VIEN phải bị chặn");
+        assertThrows(IllegalArgumentException.class,
+                () -> validateNewStaffUniqueness("new_staff", "0912345678", "new_staff@teapos.vn"),
+                "Trùng so_dien_thoai trong NHAN_VIEN phải bị chặn");
+        assertThrows(IllegalArgumentException.class,
+                () -> validateNewStaffUniqueness("new_staff", "0999000111", "staff@teapos.vn"),
+                "Trùng email trong NHAN_VIEN phải bị chặn");
+        assertDoesNotThrow(
+                () -> validateNewStaffUniqueness("staff_moi", "0999000111", "staff_moi@teapos.vn"));
+    }
+
+    @Test
+    @DisplayName("TC_AUTH_DB_02: Ràng buộc KHACH_HANG CHECK (diem_tich_luy >= 0) khi trừ điểm tích lũy")
+    public void testCustomerLoyaltyPointsNonNegativeGuard() {
+        int[] balance = {50}; // KH00003 có 50 điểm theo schema.sql
+
+        assertTrue(tryDeductLoyaltyPoints(balance, 30), "Trừ 30/50 điểm phải thành công");
+        assertEquals(20, balance[0], "Số dư điểm còn lại phải là 20");
+
+        assertFalse(tryDeductLoyaltyPoints(balance, 30),
+                "Trừ 30 khi chỉ còn 20 phải thất bại để bảo toàn CHECK (diem_tich_luy >= 0)");
+        assertEquals(20, balance[0], "Số dư điểm không được âm và phải giữ nguyên khi bị chặn");
+    }
+
+    @ParameterizedTest(name = "[{index}] Tổng chi tiêu={0}đ -> ma_hang={1}")
+    @DisplayName("TC_AUTH_DB_03: Đồng bộ thăng hạng thành viên CRM theo tổng chi tiêu thực tế (KhachHangServiceImpl)")
+    @CsvSource({
+            "0, 1",
+            "499999, 1",
+            "500000, 2",
+            "1999999, 2",
+            "2000000, 3",
+            "4999999, 3",
+            "5000000, 4"
+    })
+    public void testCrmRankUpgradeByLifetimeSpend(int tongChiTieu, int expectedMaHang) {
+        int resolvedRank = resolveRankByLifetimeSpend(tongChiTieu);
+        assertEquals(expectedMaHang, resolvedRank,
+                "Hạng thành viên tính sai cho mốc chi tiêu: " + tongChiTieu);
+    }
+
     // =====================================================================
     // HÀM HELPER MÔ PHỎNG NGHIỆP VỤ CONTROLLER (IN-MEMORY BUSINESS LOGIC)
     // =====================================================================
@@ -226,6 +283,30 @@ public class AuthControllerTest {
         if (isAccountLocked(username)) {
             throw new IllegalStateException("Tài khoản đã bị khóa tạm thời 5 phút do nhập sai mật khẩu liên tiếp 5 lần.");
         }
+    }
+
+    private void validateNewStaffUniqueness(String username, String phone, String email) {
+        if (existingStaffUsernames.contains(username)) {
+            throw new IllegalArgumentException("Tên đăng nhập nhân viên đã tồn tại (UNIQUE ten_dang_nhap)!");
+        }
+        if (existingStaffPhones.contains(phone) || existingStaffEmails.contains(email)) {
+            throw new IllegalArgumentException("Số điện thoại hoặc Email nhân viên đã tồn tại!");
+        }
+    }
+
+    private boolean tryDeductLoyaltyPoints(int[] balanceHolder, int diemTru) {
+        if (diemTru <= 0 || balanceHolder[0] < diemTru) {
+            return false; // Khớp WHERE diem_tich_luy >= ? trong KhachHangRepoImpl.truDiemTichLuy
+        }
+        balanceHolder[0] -= diemTru;
+        return true;
+    }
+
+    private int resolveRankByLifetimeSpend(int tongChiTieu) {
+        if (tongChiTieu >= 5000000) return 4; // Kim Cương
+        if (tongChiTieu >= 2000000) return 3; // Vàng
+        if (tongChiTieu >= 500000) return 2;  // Bạc
+        return 1;                             // Đồng
     }
 
     private String resolveRedirectUrl(String role) {
