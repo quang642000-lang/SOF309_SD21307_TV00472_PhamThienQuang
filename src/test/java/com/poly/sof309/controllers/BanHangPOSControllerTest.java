@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * =========================================================================
  * [Y3] UNIT TEST CHO PHÂN HỆ QUẦY THU NGÂN POS & THANH TOÁN (POS CASHIER)
- * Dự án: TEA POS SYSTEM - O2O & CLICK & COLLECT ENTERPRISE
+ * Dự án: Hệ thống bán hàng TEA POS
  * Sinh viên: Phạm Thiện Quang - MSSV: TV00472 - Lớp: SD21307
  * Bám sát kịch bản: TC_PAY_01 đến TC_PAY_05 trong docs/TEST_CASES.md
  * =========================================================================
@@ -136,7 +136,7 @@ public class BanHangPOSControllerTest {
         assertEquals(1, result.maPt, "Phương thức thanh toán phải tự động chuyển về 1 (Tiền mặt/Miễn phí 0đ)");
         assertEquals(1, result.trangThaiThanhToan, "Trạng thái thanh toán phải là 1 (Đã thanh toán)");
         assertEquals(4, result.trangThaiDon, "Trạng thái đơn hàng phải là 4 (Hoàn thành tại quầy)");
-        assertFalse(result.generateQrCode, "Tuyệt đối không được yêu cầu sinh mã VietQR cho đơn hàng 0 VNĐ");
+        assertFalse(result.generateQrCode, "Không được yêu cầu sinh mã VietQR cho đơn hàng 0 VNĐ");
     }
 
     @Test
@@ -190,7 +190,7 @@ public class BanHangPOSControllerTest {
 
     @Test
     @Timeout(value = 2, unit = TimeUnit.SECONDS)
-    @DisplayName("TC_PAY_PERF: Chốt đơn và tính toán số liệu tài chính hóa đơn diễn ra tức thì (< 2s)")
+    @DisplayName("TC_PAY_PERF: Tính toán số liệu tài chính hóa đơn hoàn thành dưới 2 giây")
     public void testCheckoutPerformanceUnderTwoSeconds() {
         for (int i = 0; i < 1000; i++) {
             PaymentResult res = processPosCheckout(150000, 20000, 10000, 1);

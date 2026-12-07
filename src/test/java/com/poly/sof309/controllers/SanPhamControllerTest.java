@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * =========================================================================
  * [Y3] UNIT TEST CHO PHÂN HỆ QUẢN TRỊ THỰC ĐƠN SẢN PHẨM & KÍCH CỠ (MENU CRUD)
- * Dự án: TEA POS SYSTEM - O2O & CLICK & COLLECT ENTERPRISE
+ * Dự án: Hệ thống bán hàng TEA POS
  * Sinh viên: Phạm Thiện Quang - MSSV: TV00472 - Lớp: SD21307
  * Bám sát kịch bản: TC_PROD_01 đến TC_PROD_05 trong docs/TEST_CASES.md
  * =========================================================================
@@ -176,7 +176,7 @@ public class SanPhamControllerTest {
 
     @Test
     @Timeout(value = 2, unit = TimeUnit.SECONDS)
-    @DisplayName("TC_PROD_PERF: Tìm kiếm và duyệt danh sách thực đơn đa kích cỡ siêu tốc dưới 2 giây")
+    @DisplayName("TC_PROD_PERF: Tìm kiếm và duyệt danh sách thực đơn đa kích cỡ hoàn thành dưới 2 giây")
     public void testProductFilteringPerformance() {
         List<String> productCatalog = new ArrayList<>();
         for (int i = 0; i < 5000; i++) {

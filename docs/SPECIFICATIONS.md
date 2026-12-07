@@ -1,117 +1,103 @@
-# TÀI LIỆU ĐẶC TẢ NGHIỆP VỤ HỆ THỐNG TEA POS (SPECIFICATIONS)
-> **Dự án:** TEA POS SYSTEM - O2O & CLICK & COLLECT ENTERPRISE  
+# ĐẶC TẢ NGHIỆP VỤ HỆ THỐNG TEA POS (SPECIFICATIONS)
+> **Dự án:** Hệ thống bán hàng TEA POS & Đặt nước Online Click & Collect  
 > **Môn học:** SOF309 - Kiểm thử nâng cao cùng AI (FPT Polytechnic)  
 > **Sinh viên thực hiện:** Phạm Thiện Quang | **MSSV:** TV00472 | **Lớp:** SD21307  
-> **Giảng viên hướng dẫn:** ThS. Trần Quang Bình  
+> **Giảng viên hướng dẫn:** ThS. Trần Quang Bình
 
 ---
 
 ## 1. THÔNG TIN CHUNG DỰ ÁN
-* **Tên ứng dụng:** TEA POS Enterprise & Portal O2O Click & Collect System
-* **Kiến trúc hệ thống:** 3-Tier Enterprise Architecture (MVC Pattern)
-* **Công nghệ nền tảng:** Java 21 LTS / Java 17, Jakarta EE 10 (Servlet 6.0, JSP 3.1, JSTL), Microsoft SQL Server 2022 (19 bảng chuẩn hóa, Sequences tự tăng NO CACHE), Connection Pool HikariCP 5.1.0, Apache Tomcat 10/11.
-* **Công nghệ kiểm thử:** JUnit 5 (5.10.2), Selenium WebDriver 4 (4.20.0), Maven Surefire Plugin, GitHub Actions CI/CD.
-* **Cổng chạy local:** `http://localhost:8080/SOF309_SD21307_TV00472_PhamThienQuang` hoặc `http://localhost:8080`
+* **Tên ứng dụng:** Hệ thống bán hàng TEA POS & Cổng đặt nước trực tuyến Click & Collect
+* **Kiến trúc:** MVC 3 tầng (Controller / Service / Repository)
+* **Công nghệ nền tảng:** Java 17 (tương thích JDK 21), Jakarta EE 10 (Servlet 6.0, JSP 3.1, JSTL), SQL Server (19 bảng, 7 Sequences `NO CACHE`), HikariCP 5.1.0, Apache Tomcat 10/11.
+* **Công nghệ kiểm thử:** JUnit 5 (5.10.2), TestNG (7.10.2), Selenium WebDriver 4 (4.20.0), Maven Surefire Plugin, GitHub Actions.
+* **Đường dẫn chạy local:** `http://localhost:8080/SOF309_SD21307_TV00472_PhamThienQuang` (hoặc `http://localhost:8080`)
 
 ---
 
-## 2. QUY TẮC NGHIỆP VỤ CHI TIẾT THEO MÃ NGUỒN THỰC TẾ (BUSINESS RULES)
+## 2. QUY TẮC NGHIỆP VỤ THEO MÃ NGUỒN THỰC TẾ
 
-### A. Phân hệ Xác thực, Phân quyền & Bảo mật (Authentication & Security)
-1. **Đăng nhập Nội bộ Nhân viên (`/login` $\rightarrow$ `LoginController`):**
-   * Tham số đầu vào: `username`, `password`. Bắt buộc không được để trống.
-   * Cơ chế mã hóa: Thuật toán băm Salted SHA-256 kết hợp Pepper hệ thống (`[$tea_pos_salt_key$]`) trong `SecurityUtil` chống tấn công Rainbow Table.
-   * Cơ chế chống Brute-Force: Theo dõi số lần đăng nhập thất bại liên tiếp trong `NhanVienServiceImpl`. Nhập sai 5 lần liên tiếp sẽ tạm khóa tài khoản 5 phút (300 giây) kèm đồng hồ đếm ngược.
-   * Phân quyền điều hướng (RBAC):
-     * Vai trò `ma_vt = 1` (Admin): Chuyển hướng về `/admin/dashboard`.
-     * Vai trò `ma_vt = 2` (Thu ngân): Chuyển hướng về `/pos`.
-   * Ghi vết kiểm toán: Tự động lưu địa chỉ IP máy trạm, thời gian và mã nhân viên vào bảng `NHAT_KY_HOAT_DONG`.
+### A. Phân hệ Xác thực, Phân quyền & Bảo mật
+1. **Đăng nhập Nhân viên (`/login` -> `LoginController`):**
+   * Tham số đầu vào: `username`, `password` (bắt buộc nhập).
+   * Mã hóa mật khẩu: Salted SHA-256 kết hợp salt cố định trong `SecurityUtil`.
+   * Chống Brute-Force (`NhanVienServiceImpl`): nhập sai 5 lần liên tiếp sẽ tạm khóa tài khoản 5 phút (300 giây) kèm đếm ngược.
+   * Phân quyền điều hướng:
+     * `ma_vt = 1` (Admin): chuyển sang `/admin/dashboard`.
+     * `ma_vt = 2` (Thu ngân): chuyển sang `/pos`.
+   * Nhật ký hoạt động: lưu địa chỉ IP, thời gian và mã nhân viên vào bảng `NHAT_KY_HOAT_DONG`.
 
-2. **Đăng nhập & Đăng ký Khách hàng Portal (`/customer/login`, `/register`):**
-   * Đăng nhập khách hàng: Sử dụng `username` (Email hoặc Số điện thoại) và `password`. Bắt buộc tài khoản đã được kích hoạt OTP.
-   * Đăng ký khách hàng (`/register`):
-     * Tham số: `tenKh`, `soDienThoai` (10 số), `email` (định dạng RFC), `password`, `confirmPassword`, `dongYDieuKhoan` (bắt buộc tick chọn).
-     * Ràng buộc: `password` và `confirmPassword` phải khớp nhau. `soDienThoai` và `email` không được trùng lặp với bản ghi đã có trong CSDL.
-     * Tài khoản mới khởi tạo ở trạng thái `trang_thai = 0` (Chờ kích hoạt), tự động cấp giỏ hàng rỗng và gán hạng thành viên Đồng (`ma_hang = 1`).
-   * Xác thực OTP kích hoạt tài khoản: Mã OTP 6 chữ số gửi qua SMTP Jakarta Mail, thời hạn hiệu lực 5 phút (300 giây). Xác thực thành công mới chuyển `trang_thai = 1`.
+2. **Đăng nhập & Đăng ký Khách hàng (`/customer/login`, `/register`):**
+   * Đăng nhập khách hàng dùng Email hoặc Số điện thoại (`username`) và `password`; tài khoản phải ở trạng thái đã kích hoạt (`trang_thai = 1`).
+   * Đăng ký khách hàng (`/register` -> `RegisterController`):
+     * Tham số: `tenKh`, `soDienThoai` (10 đến 11 chữ số, bắt đầu bằng `0`), `email` (đúng định dạng email), `password` (tối thiểu 8 ký tự), `confirmPassword`, `dongYDieuKhoan` (bắt buộc tick chọn).
+     * Ràng buộc: `password` phải khớp `confirmPassword`; `soDienThoai` và `email` là `UNIQUE` trong bảng `KHACH_HANG`.
+     * Tài khoản mới khởi tạo với `trang_thai = 0` (chờ kích hoạt OTP), tự động tạo giỏ hàng trống và gán hạng Đồng (`ma_hang = 1`).
+   * Xác thực OTP kích hoạt tài khoản: mã OTP 6 chữ số gửi qua Jakarta Mail, hiệu lực 5 phút (300 giây), xác thực đúng mới chuyển `trang_thai = 1`.
 
 ---
 
-### B. Phân hệ Quầy Thu Ngân Bán Lẻ (POS Cashier Pro - `/pos`)
-1. **Tra cứu Menu & Tùy biến Ly nước:**
-   * Lọc sản phẩm theo danh mục (`ma_dm`). Chỉ hiển thị sản phẩm và danh mục có `trang_thai = 1`.
-   * Tìm kiếm món: Hỗ trợ tìm kiếm tiếng Việt không dấu và có dấu tức thì.
+### B. Phân hệ Quầy Thu Ngân POS (`/pos`)
+1. **Tra cứu Menu & Tùy biến đồ uống:**
+   * Lọc sản phẩm theo danh mục (`ma_dm`), chỉ hiển thị danh mục và món có `trang_thai = 1`.
+   * Tìm kiếm nhanh theo tên món (hỗ trợ có dấu và không dấu).
    * Tùy biến ly nước:
-     * Kích cỡ (Size): Giá ly tính theo bảng giá cấu hình trong `SAN_PHAM_KICH_CO` của từng size.
-     * Mức Đường / Mức Đá: Nhận các giá trị hợp lệ cố định (`0%`, `30%`, `50%`, `70%`, `100%`).
-     * Topping: Tích chọn từ bảng `TOPPING` (chỉ hiển thị topping có `trang_thai = 1`), hỗ trợ tăng số lượng từng loại topping.
-     * Ghi chú pha chế: Ghi chú riêng cho ly nước được lưu vào `ghi_chu_mon` và in lên tem dán ly / hóa đơn.
+     * Kích cỡ (Size): lấy giá theo bảng `SAN_PHAM_KICH_CO`.
+     * Mức Đường / Mức Đá: `0%`, `30%`, `50%`, `70%`, `100%`.
+     * Topping: chọn từ bảng `TOPPING` (`trang_thai = 1`).
+     * Ghi chú riêng cho từng ly (`ghi_chu_mon`).
 
-2. **Hội viên CRM & Đổi điểm thưởng tại quầy:**
-   * Tra cứu khách hàng AJAX qua URL `/pos/search-customer?phone=...`: Hiển thị họ tên, số điện thoại, hạng thẻ và điểm tích lũy hiện có.
-   * Tạo nhanh khách hàng tại quầy qua URL `/pos/create-customer`: Tạo nhanh họ tên và SĐT mà không làm mất giỏ hàng đang chọn.
-   * Quy tắc tiêu điểm CRM: **1 điểm tích lũy = 1.000 VNĐ**. Số điểm sử dụng không được vượt quá số dư điểm hiện có và không được trừ vượt quá tổng tiền đơn hàng.
+2. **Hội viên CRM & Đổi điểm tại quầy:**
+   * Tìm khách hàng qua `/pos/search-customer?sdt=...`: trả về họ tên, hạng thẻ, điểm tích lũy và danh sách voucher khả dụng.
+   * Tạo nhanh khách hàng qua `/pos/create-customer`: lưu khách mới mà không làm mất giỏ hàng hiện tại.
+   * Quy đổi điểm CRM: **1 điểm = 1.000 VNĐ**. Số điểm dùng không vượt quá số dư điểm hiện có và tiền trừ điểm không vượt quá phần tiền hàng còn lại sau voucher.
 
-3. **Áp dụng Mã giảm giá (Voucher) tại quầy (`/pos/apply-voucher`):**
-   * Kiểm tra điều kiện: Voucher còn hạn (`ngay_bat_dau <= now <= ngay_ket_thuc`), còn số lượng phát hành (`so_luong > so_luong_da_dung`), và tổng tiền hàng đạt giá trị tối thiểu (`tongTienHang >= don_toi_thieu`).
-   * Cơ chế giảm giá:
-     * `loai_giam = 1`: Giảm tiền mặt cố định (`gia_tri_giam`).
-     * `loai_giam = 2`: Giảm theo % (`tongTienHang * gia_tri_giam / 100`). Nếu có `giam_toi_da > 0` và số tiền giảm vượt mức trần thì chốt giảm bằng `giam_toi_da`.
-     * Tiền giảm giá không bao giờ vượt quá tổng tiền hàng (`tienGiamGia <= tongTienHang`).
+3. **Áp dụng Mã giảm giá (`/pos/apply-voucher`):**
+   * Điều kiện hợp lệ (`KhuyenMaiServiceImpl.validateVoucher`): trạng thái bật, trong khoảng `ngay_bat_dau` – `ngay_ket_thuc`, còn số lượng phát hành (`so_luong_da_dung < so_luong` với đơn `trang_thai_don != 5`), đạt `don_toi_thieu`, đúng `hang_ap_dung`, không vượt `so_luot_dung_ca_nhan`, và khách vãng lai chỉ dùng được voucher `is_public = 1`.
+   * Cơ chế tính giảm:
+     * `loai_giam = 1`: giảm tiền mặt cố định (`gia_tri_giam`).
+     * `loai_giam = 2`: giảm theo phần trăm (`tongTienHang * gia_tri_giam / 100.0`), nếu `giam_toi_da > 0` thì chặn theo `giam_toi_da`.
+     * Số tiền giảm không vượt quá `tongTienHang`.
 
-4. **Xử lý Thanh toán Hóa đơn (`/pos/checkout`):**
-   * Tính toán tài chính:
-     * `billBeforeTax = tongTienHang - tienGiamGia - tienTruDiem` (tối thiểu = 0).
-     * Thuế VAT: Tính chuẩn 8% trên số tiền sau giảm trừ (`vatPrice = (int) Math.round(billBeforeTax * 0.08)`).
-     * `tongPhaiTra = billBeforeTax + vatPrice`.
-   * **Nghiệp vụ Đơn hàng 0 VNĐ:** Nếu `tongPhaiTra <= 0` (do voucher hoặc điểm trừ hết), hệ thống tự động gán `maPt = 1` (Tiền mặt/Miễn phí), chuyển `trangThaiThanhToan = 1` (Đã thanh toán) và `trangThaiDon = 4` (Hoàn thành đơn), tuyệt đối không bắt sinh mã VietQR 0đ.
-   * **Thanh toán tiền mặt (`maPt = 1`):** Thu ngân nhập tiền khách đưa, tính `tienThua = tienKhachDua - tongPhaiTra`. Tự động chốt hoàn thành và cộng điểm CRM.
-   * **Thanh toán VietQR (`maPt = 2`):** Sinh mã QR ngân hàng chuẩn Napas gắn mã đơn và số tiền cần trả.
-   * **Tích điểm tự động:** Đơn hoàn tất tự động cộng điểm cho khách vào CSDL: `diemCong = billBeforeTax / 10000` (1 điểm cho mỗi 10.000 VNĐ chi tiêu thực tế).
-
----
-
-### C. Phân hệ Đặt Nước Trực Tuyến O2O (Click & Collect Portal)
-1. **Menu, Giỏ hàng & Mua ngay (`/portal`, `/products`, `/cart`):**
-   * Menu: Phân loại theo Bestsellers (`is_bestseller = 1`) và New Arrivals (`is_new = 1`).
-   * Quản lý giỏ hàng (`/cart`): Lưu trữ giỏ hàng trong CSDL (bảng `GIO_HANG`, `CHI_TIET_GIO_HANG`, `CHI_TIET_TOPPING_GIO_HANG`). Hỗ trợ chọn mua một phần giỏ hàng thông qua cờ `is_chon_mua`.
-   * Mua ngay (Buy Now): Lưu ly nước tạm thời trong Session (`buyNowItem`), chuyển thẳng tới trang checkout mà không làm mất giỏ hàng chính trong CSDL.
-
-2. **Hẹn giờ đến lấy nước (Click & Collect - `/checkout`, `/checkout/place`):**
-   * **Ràng buộc bắt buộc:** Khách hàng bắt buộc phải chọn khung giờ hẹn lấy nước (`thoiGianHenLay`).
-   * Thời gian hẹn lấy phải sau thời điểm đặt hàng tối thiểu 15 phút để quầy pha chế kịp chuẩn bị.
-   * Chống trùng lặp đơn hàng (Anti Double-Checkout): Sử dụng Token UUID `checkoutToken` kết hợp vô hiệu hóa cache trình duyệt (`Cache-Control: no-cache, no-store`).
-
-3. **Cổng thanh toán tự động VietQR & Webhook SePay:**
-   * Tạo mã VietQR động chứa số tài khoản, số tiền và nội dung chuyển khoản là mã đơn hàng.
-   * Đồng hồ đếm ngược giao dịch 10 phút.
-   * Client polling định kỳ mỗi 2 giây gọi API kiểm tra trạng thái thanh toán từ bộ đệm RAM `PaymentStore` (tránh nghẽn CSDL).
-   * Webhook tiếp nhận thông báo từ SePay, tự động chuyển đơn sang `trang_thai_thanh_toan = 1`.
-
-4. **Điều phối đơn Online tại quầy thu ngân (`/pos/nhandon`):**
-   * Hiển thị danh sách các đơn hàng online (`loai_don_hang = 3`).
-   * Luân chuyển trạng thái đơn hàng:
-     * `0`: Chờ xác nhận $\rightarrow$ `1`: Đã xác nhận $\rightarrow$ `2`: Đang làm $\rightarrow$ `3`: Chờ lấy $\rightarrow$ `4`: Hoàn thành $\rightarrow$ `5`: Đã hủy (bắt buộc nhập `ly_do_huy`, hoàn lại voucher và điểm thưởng).
+4. **Thanh toán Hóa đơn (`/pos/checkout`):**
+   * Công thức tính tiền:
+     * `billBeforeTax = Math.max(0, tongTienHang - tienGiamGia - tienTruDiem)`
+     * `vatPrice = (int) Math.round(billBeforeTax * 0.08)` (VAT 8%)
+     * `tongPhaiTra = billBeforeTax + vatPrice`
+   * **Đơn hàng 0 VNĐ:** Khi `tongPhaiTra <= 0`, hệ thống tự chuyển về `maPt = 1` (Tiền mặt/Miễn phí), `trangThaiThanhToan = 1`, `trangThaiDon = 4` (Hoàn thành tại quầy), không sinh mã VietQR 0đ.
+   * **Thanh toán tiền mặt (`maPt = 1`):** tính `tienThua = tienKhachDua - tongPhaiTra`, lưu đơn hoàn thành (`trangThaiDon = 4`).
+   * **Thanh toán VietQR (`maPt = 2`, đơn > 0đ):** lưu tạm vào cache `PaymentStore.pendingOrders` ở trạng thái chờ (`trangThaiThanhToan = 0`, `trangThaiDon = 0`) và tạo mã QR chuyển khoản.
+   * **Tích điểm CRM (`DonHangServiceImpl`):** khi đơn hoàn thành, khách hàng được cộng `diemCong = tongPhaiTra / 10000` (1 điểm cho mỗi 10.000 VNĐ trên tổng phải trả sau VAT) và tự động xét thăng hạng theo tổng chi tiêu (`>= 500.000đ` Bạc, `>= 2.000.000đ` Vàng, `>= 5.000.000đ` Kim Cương).
 
 ---
 
-### D. Phân hệ Quản trị Admin (Admin Enterprise Module)
-1. **Quản trị Thực đơn Sản phẩm (`/admin/sanpham`):**
-   * Các hành động (`action`): `list`, `create`, `edit`, `toggle`, `delete`.
-   * Bảng `SAN_PHAM` lưu thông tin cha; giá bán chi tiết được lưu trong bảng biến thể `SAN_PHAM_KICH_CO`.
-   * Ràng buộc tạo mới sản phẩm: Bắt buộc có tên sản phẩm (`tenSp`), danh mục (`maDm`), và bắt buộc cấu hình tối thiểu 1 kích cỡ kèm giá bán (`gia_ban >= 0`).
-   * Cơ chế xóa sản phẩm (`performDelete`):
-     * Nếu sản phẩm đã phát sinh hóa đơn trong `CHI_TIET_DON_HANG`: Thực hiện **Soft Delete** (cập nhật `trang_thai = 0` để bảo toàn dữ liệu kế toán lịch sử).
-     * Nếu sản phẩm chưa từng có hóa đơn: Thực hiện **Hard Delete** (xóa sạch khỏi bảng `SAN_PHAM_KICH_CO` và `SAN_PHAM`).
+### C. Phân hệ Đặt Nước Trực Tuyến Click & Collect (Portal)
+1. **Menu, Giỏ hàng & Mua ngay (`/products`, `/cart`):**
+   * Thực đơn hỗ trợ tìm kiếm và lọc sản phẩm mở bán; trang chi tiết cho phép chọn size, đường, đá, topping.
+   * Giỏ hàng lưu trong DB (`GIO_HANG`, `CHI_TIET_GIO_HANG`, `CHI_TIET_TOPPING_GIO_HANG`).
+   * Luồng Mua ngay (Buy Now) lưu tạm trong session (`buyNowItem`), sau khi đặt đơn xong chỉ xóa `buyNowItem` và giữ nguyên giỏ hàng DB.
 
-2. **Quản trị Danh mục (`/admin/danhmuc`):**
-   * CRUD danh mục đồ uống. Khi tắt trạng thái một danh mục, toàn bộ sản phẩm thuộc danh mục đó sẽ tự động ẩn trên POS và Portal.
+2. **Đặt hàng & Hẹn giờ nhận nước (`/checkout`):**
+   * Khách bắt buộc chọn thời gian hẹn lấy (`thoiGianHenLay`). Giao diện thông báo tối thiểu 15 phút; hàm kiểm tra `DonHangServiceImpl.validateThoiGianHenLay` đặt dung sai 2 phút (`diffMinutes >= 13`) để tránh lệch thời gian khi khách điền form.
+   * Chống đặt trùng đơn (Double Checkout): kiểm tra và hủy `checkoutToken` (UUID) trong session ngay lần submit đầu tiên; submit lại sẽ redirect `/cart?msg=double_checkout_detected`.
+   * Đơn Online 0đ đánh dấu `trangThaiThanhToan = 1`, `maPt = 1` và giữ `trangThaiDon = 0` (chờ cửa hàng duyệt & pha chế), khác với đơn POS tại quầy (`trangThaiDon = 4`).
 
-3. **Quản trị Topping (`/admin/topping`):**
-   * Quản lý danh sách topping kèm đơn giá (`gia_ban >= 0`) và trạng thái còn hàng/hết hàng.
+3. **Thanh toán VietQR & SePay Webhook:**
+   * Webhook SePay tách mã đơn qua regex `TEA(\d{8})(\d{5,6})` thành dạng `TEA-<yyyyMMdd>-<serial>`, chấp nhận sai lệch số tiền `< 100` VNĐ và chuyển đơn từ cache xuống DB ở trạng thái `trangThaiThanhToan = 1`, `trangThaiDon = 0`.
 
-4. **Quản trị Voucher Khuyến mãi (`/admin/voucher`):**
-   * Thiết lập mã code in hoa duy nhất, loại giảm (tiền mặt / %), đơn tối thiểu, giảm tối đa, số lượng và thời hạn sử dụng.
+4. **Điều phối đơn Online (`/pos/nhandon`):**
+   * Luồng trạng thái đơn hàng (`loai_don_hang = 3`): `0` (Chờ xác nhận) -> `1` (Đã xác nhận) -> `2` (Đang làm) -> `3` (Chờ lấy) -> `4` (Hoàn thành) -> `5` (Đã hủy, bắt buộc nhập `ly_do_huy`, hoàn điểm đã tiêu và chỉ thu hồi điểm thưởng nếu trước đó `oldStatus == 4`).
 
-5. **Nhật ký kiểm toán (`/admin/auditlog`):**
-   * Lưu vết mọi thao tác thêm, sửa, xóa dữ liệu và đăng nhập/đăng xuất kèm địa chỉ IP vào bảng `NHAT_KY_HOAT_DONG`. Tự động che giấu mật khẩu.
+---
+
+### D. Phân hệ Quản trị Admin (`/admin/*`)
+1. **Quản lý Sản phẩm (`/admin/sanpham`):**
+   * Hỗ trợ `list`, `create`, `edit`, `toggle`, `delete`.
+   * Bảng `SAN_PHAM` có ràng buộc `UNIQUE` trên `ten_sp`; giá bán theo kích cỡ lưu trong `SAN_PHAM_KICH_CO` (`CHECK gia_ban >= 0`).
+   * Tạo món mới bắt buộc nhập tên món, danh mục và cấu hình ít nhất 1 kích cỡ; cập nhật món phải bật "Mở bán" ít nhất 1 kích cỡ.
+   * Xóa sản phẩm (`performDelete`): đã có trong `CHI_TIET_DON_HANG` -> **Soft Delete** (`trang_thai = 0`); chưa có hóa đơn -> **Hard Delete**. Riêng khi bỏ chọn kích cỡ lúc sửa (`SanPhamServiceImpl.updateSanPham`), hệ thống kiểm tra cả `CHI_TIET_DON_HANG` và `CHI_TIET_GIO_HANG` trước khi xóa cứng.
+
+2. **Quản lý Danh mục, Topping, Voucher & Nhật ký:**
+   * Danh mục (`/admin/danhmuc`), Topping (`/admin/topping`): CRUD và bật/tắt trạng thái hiển thị.
+   * Voucher (`/admin/voucher`): kiểm tra ngày kết thúc không trước ngày bắt đầu, tổng quỹ phát hành không nhỏ hơn số lượt đã dùng (`trang_thai_don != 5`), giới hạn cá nhân không nhỏ hơn mức khách đã dùng nhiều nhất; xóa voucher rẽ nhánh Soft/Hard Delete theo lịch sử `DON_HANG`.
+   * Nhật ký kiểm toán (`/admin/auditlog`): ghi lại các thao tác CRUD và đăng nhập kèm IP vào `NHAT_KY_HOAT_DONG`.

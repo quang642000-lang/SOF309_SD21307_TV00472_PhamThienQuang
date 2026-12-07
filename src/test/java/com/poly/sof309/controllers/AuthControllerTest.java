@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * =========================================================================
  * [Y3] UNIT TEST CHO PHÂN HỆ XÁC THỰC & BẢO MẬT (AUTH & SECURITY)
- * Dự án: TEA POS SYSTEM - O2O & CLICK & COLLECT ENTERPRISE
+ * Dự án: Hệ thống bán hàng TEA POS
  * Sinh viên: Phạm Thiện Quang - MSSV: TV00472 - Lớp: SD21307
  * Bám sát kịch bản: TC_AUTH_01 đến TC_AUTH_12 trong docs/TEST_CASES.md
  * =========================================================================
@@ -173,7 +173,7 @@ public class AuthControllerTest {
 
         // Kiểm tra mật khẩu sai
         boolean isWrongMatch = SecurityUtil.checkPassword("WrongPass@999", hashed, username);
-        assertFalse(isWrongMatch, "Mật khẩu sai tuyệt đối không được xác thực thành công");
+        assertFalse(isWrongMatch, "Mật khẩu sai không được xác thực thành công");
     }
 
     @ParameterizedTest

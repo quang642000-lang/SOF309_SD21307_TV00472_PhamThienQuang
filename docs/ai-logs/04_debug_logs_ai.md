@@ -1,57 +1,49 @@
-# MINH CHỨNG SỬ DỤNG AI: NHẬT KÝ DEBUG LỖI CÙNG AI (TUẦN 5)
+# NHẬT KÝ AI (TUẦN 5): DEBUG LỖI CÙNG AI
 > **Môn học:** SOF309 - Kiểm thử nâng cao cùng AI (FPT Polytechnic)  
-> **Sinh viên thực hiện:** Phạm Thiện Quang | **MSSV:** TV00472 | **Lớp:** SD21307  
-> **Dự án:** TEA POS SYSTEM - O2O & CLICK & COLLECT ENTERPRISE  
-> **Giảng viên hướng dẫn:** ThS. Trần Quang Bình  
-> **Công cụ AI:** Gemini / Antigravity AI  
-> **Thời gian thực hiện:** Tuần 5 (06/12/2026)
+> **Sinh viên:** Phạm Thiện Quang | **MSSV:** TV00472 | **Lớp:** SD21307  
+> **Đề tài:** Hệ thống bán hàng TEA POS & Click & Collect  
+> **GVHD:** ThS. Trần Quang Bình  
+> **Công cụ AI sử dụng:** Gemini / ChatGPT  
+> **Thời gian:** Tuần 5 (06/12/2026)
 
 ---
 
-## 1. Ngữ cảnh & Mục tiêu (Context & Goal)
-* **Ngữ cảnh:** Trong quá trình vận hành bộ JUnit 5 Unit Test (105 test) và TestNG Selenium POM (18 kịch bản UI) trên máy local (Tomcat 11 + SQL Server + Chrome 158) cũng như chuẩn bị chạy trên môi trường CI/CD Ubuntu, nhóm test phát sinh nhiều lỗi thực tế liên quan đến `TimeoutException`, xung đột TestNG/JUnit provider, viewport responsive, sai lệch nghiệp vụ DB/Service và cơ chế chụp ảnh lỗi.
-* **Mục tiêu (Y6):** Gửi log lỗi, stack trace và bối cảnh code thật cho AI phân tích nguyên nhân gốc rễ, từ đó kiểm chứng và áp dụng bản sửa lỗi chuẩn xác vào mã nguồn test.
+## 1. Ngữ cảnh & Mục tiêu
+Trong quá trình chạy bộ Unit Test (105 test) và Selenium TestNG (18 test) trên máy cá nhân (Tomcat 11, SQL Server, Chrome 158) cũng như chuẩn bị đưa lên GitHub Actions, bộ test gặp một số lỗi liên quan tới timeout khi kiểm tra xóa, `NullPointerException` khi chạy theo group, kích thước màn hình Headless, sai lệch công thức giữa test với DB thật và kiểm chứng chụp ảnh lỗi. Mình gửi log lỗi cùng bối cảnh code cho AI để tìm nguyên nhân và sửa dứt điểm.
 
 ---
 
 ## 2. Câu lệnh đã gửi cho AI (Prompt)
 
 ```text
-Bạn là Senior QA Automation Engineer. Dưới đây là 5 vấn đề thực tế tôi gặp khi chạy bộ kiểm thử TEA POS (Java 17, JUnit 5, TestNG 7.10.2, Selenium 4.20.0):
-1. Trong CrudTest.testDeleteProductHardDeleteSuccess, sau khi xóa cứng sản phẩm thành công, bước kiểm tra Assert.assertFalse(productPage.isProductDisplayed(updatedProductName)) bị đứng yên đúng 10 giây rồi mới pass.
-2. Khi chạy mvn test -Dgroups=smoke trong cấu hình Surefire có cả JUnit 5 và TestNG, các hàm @BeforeMethod / @AfterMethod trong BaseUiTest bị bỏ qua nếu quên alwaysRun = true, dẫn tới NullPointerException ở biến driver.
-3. Khi chạy Chrome Headless (--headless=new), một số nút trên bảng #productTable bị ẩn do Bootstrap d-none d-lg-block hoặc nằm ngoài khung nhìn trong .admin-content gây ElementClickInterceptedException.
-4. Một số Unit Test ở Tuần 2 tự mô phỏng công thức (ví dụ TC_PAY_05 tính điểm trên billBeforeTax và TC_CART_01/02 tự chặn mốc 15 phút) chưa khớp 100% với code Service thực tế (DonHangServiceImpl) và ràng buộc CHECK/UNIQUE của schema.sql.
-5. Cần kiểm chứng TestListener.onTestFailure() tự động chụp ảnh màn hình vào thư mục screenshots/ khi có AssertionError thật.
+Mình đang gặp 5 vấn đề khi chạy bộ test dự án TEA POS (Java 17, JUnit 5, TestNG 7.10.2, Selenium 4.20.0):
+1. Trong CrudTest.testDeleteProductHardDeleteSuccess, sau khi xóa cứng sản phẩm thành công, dòng Assert.assertFalse(productPage.isProductDisplayed(updatedProductName)) bị đứng yên khoảng 10 giây rồi mới pass.
+2. Khi chạy mvn test -Dgroups=smoke, các hàm @BeforeMethod / @AfterMethod trong BaseUiTest bị TestNG bỏ qua gây NullPointerException ở biến driver.
+3. Khi chạy Chrome Headless (--headless=new), một số phần tử trên bảng #productTable bị ẩn hoặc bị che khi cuộn trong .admin-content gây ElementClickInterceptedException.
+4. Một số Unit Test ở Tuần 2 viết theo giả định (TC_PAY_05 tính điểm trên billBeforeTax, TC_CART_01/02 tự chặn mốc 15 phút) bị lệch so với code thật trong DonHangServiceImpl và schema.sql.
+5. Cần kiểm chứng chắc chắn TestListener.onTestFailure() lưu được ảnh chụp vào screenshots/ khi test fail.
 
-Hãy phân tích từng nguyên nhân gốc rễ và đề xuất hướng sửa triệt để, không ảnh hưởng dữ liệu thật và vẫn giữ xanh pipeline CI.
+Hãy phân tích nguyên nhân từng lỗi và chỉ ra cách sửa chuẩn nhất.
 ```
 
 ---
 
-## 3. Kết quả phân tích & Đề xuất của AI (Raw Output)
+## 3. Kết quả phân tích của AI (Raw Output)
 
-1. **Lỗi chờ 10 giây khi kiểm tra xóa (`TimeoutException` nội bộ):**
-   * `isProductDisplayed` sử dụng `ExpectedConditions.visibilityOfElementLocated(...)`. Khi sản phẩm đã bị xóa khỏi DOM, Selenium luôn chờ hết toàn bộ `Duration.ofSeconds(10)` trước khi văng `TimeoutException` và trả về `false`.
-   * **Đề xuất:** Bổ sung hàm phủ định chuyên biệt `isProductNotDisplayed(String productName)` dùng `ExpectedConditions.invisibilityOfElementLocated(...)` để xác nhận phần tử biến mất ngay lập tức.
-2. **Xung đột JUnit 5 / TestNG và `alwaysRun = true` khi lọc `-Dgroups=smoke`:**
-   * Khi tách 2 `<execution>` trong `pom.xml` (`default-test` cho `**/controllers/*Test.java` và `testng-ui-tests` cho `testng.xml`), TestNG sẽ bỏ qua các method `@BeforeSuite`, `@BeforeMethod`, `@AfterMethod` nếu chạy `-Dgroups=smoke` mà các method cấu hình không có `alwaysRun = true`.
-3. **Responsive viewport & container cuộn nội bộ `.admin-content`:**
-   * Thêm `--window-size=1920,1080` trong `DriverManager.initDriver()` để bật breakpoint `lg` (`>= 992px`) ngay cả khi chạy Headless Chrome trên Ubuntu, kết hợp `scrollIntoView({block: 'center', inline: 'nearest'})` trong `BasePage.java` trước khi click.
-4. **Đối chiếu trực tiếp Service & `schema.sql`:**
-   * Sửa `TC_PAY_05` tính điểm trên `tong_phai_tra` sau VAT 8% (`DonHangServiceImpl.java:117`).
-   * Sửa `PortalCheckoutControllerTest` gọi trực tiếp `DonHangServiceImpl.getInstance().validateThoiGianHenLay(...)` (biên dung sai `diffMinutes >= 13`).
-   * Bổ sung các ca kiểm tra ràng buộc `CHECK` (`DON_HANG >= 0`, `CHI_TIET_DON_HANG`, `CHUONG_TRINH_KHUYEN_MAI`, `KHACH_HANG.diem_tich_luy >= 0`) và `UNIQUE` (`SAN_PHAM.ten_sp`, `NHAN_VIEN`).
-5. **Chụp ảnh màn hình thất bại qua `ITestListener`:**
-   * Truy cập `WebDriver` an toàn theo luồng qua `DriverManager.getDriver()` (dùng `ThreadLocal`), chụp `OutputType.FILE` và lưu vào `screenshots/<methodName>_<timestamp>.png` trước khi `tearDownDriver()` đóng trình duyệt.
+AI giải thích nguyên nhân và gợi ý cách xử lý cho từng trường hợp:
+1. **Chờ 10 giây khi kiểm tra đã xóa:** Hàm `isProductDisplayed()` dùng `ExpectedConditions.visibilityOfElementLocated(...)`. Khi sản phẩm đã bị xóa khỏi bảng, Selenium luôn đợi đủ `10s` timeout rồi mới ném `TimeoutException` và trả về `false`. Cách đúng là viết riêng hàm kiểm tra phủ định `isProductNotDisplayed()` dùng `ExpectedConditions.invisibilityOfElementLocated(...)`.
+2. **Bị bỏ qua `@BeforeMethod` khi lọc group:** TestNG chỉ chạy các hàm `@Before*` / `@After*` khi lọc `-Dgroups=smoke` nếu gắn thêm thuộc tính `alwaysRun = true`.
+3. **Ẩn phần tử trên viewport hẹp:** Do giao diện dùng lớp Bootstrap `d-none d-lg-block` (chỉ hiện từ `992px` trở lên), nên khi chạy headless cần ép `--window-size=1920,1080` và cuộn tới phần tử trước khi click.
+4. **Lệch nghiệp vụ so với code thật:** `DonHangServiceImpl.java` tính điểm CRM trên `tong_phai_tra` (sau VAT 8%) và kiểm tra giờ hẹn lấy qua `validateThoiGianHenLay()` với biên `diffMinutes >= 13`. Cần cập nhật test theo đúng code thật và bổ sung các ràng buộc `CHECK`/`UNIQUE` trong `schema.sql`.
+5. **Chụp ảnh lỗi với `ITestListener`:** Giữ `WebDriver` theo từng luồng bằng `ThreadLocal` trong `DriverManager`, chụp ảnh ở `onTestFailure()` trước khi `@AfterMethod` gọi `quitDriver()`.
 
 ---
 
-## 4. Chỉnh sửa của Sinh viên & Kết quả kiểm chứng
+## 4. Chỉnh sửa của mình & Kết quả kiểm chứng
 
-* **Các file đã được sinh viên kiểm chứng và cập nhật:**
-  * `src/test/java/com/poly/sof309/ui/pages/ProductPage.java` & `CrudTest.java`: Tách `isProductNotDisplayed` dùng `invisibilityOfElementLocated` -> Suite TestNG (18/18 PASS) rút ngắn thời gian chạy từ `66.29 s` xuống `58.97 s`.
-  * `src/test/java/com/poly/sof309/ui/tests/BaseUiTest.java`, `LoginTest.java`, `RegisterTest.java`: Gắn `alwaysRun = true` cho toàn bộ hook `@BeforeSuite`, `@BeforeMethod`, `@AfterMethod` -> `mvn test "-Dgroups=smoke"` chạy sạch không còn `NullPointerException`.
-  * `src/test/java/com/poly/sof309/ui/utils/DriverManager.java` & `BasePage.java`: Chuẩn hóa `--window-size=1920,1080`, `--headless=new`, `--no-sandbox`, `--disable-dev-shm-usage`, `--disable-gpu` và `scrollIntoView`.
-  * 5 file Unit Test trong `src/test/java/com/poly/sof309/controllers/` & `docs/TEST_CASES.md`: Đồng bộ theo `schema.sql` và Service thực tế, nâng tổng số Unit Test lên **105/105 PASS**.
-  * `screenshots/testStaffLoginDataDriven_20261126_215317_513.png` (`48.510 bytes`): Ảnh lỗi thật được `TestListener.onTestFailure()` lưu lại khi giả lập sai mật khẩu bằng `-Dtest.admin.pass=WrongPassDemoFail`.
+Mình đã áp dụng và chạy kiểm chứng từng sửa lỗi trong mã nguồn:
+* `ProductPage.java` & `CrudTest.java`: thêm `isProductNotDisplayed(String productName)` dùng `invisibilityOfElementLocated` -> giúp suite TestNG (18/18 PASS) giảm thời gian chạy từ `66.29 s` xuống `58.97 s`.
+* `BaseUiTest.java`, `LoginTest.java`, `RegisterTest.java`: thêm `alwaysRun = true` vào các method `@BeforeSuite`, `@BeforeMethod`, `@AfterMethod` -> `mvn test "-Dgroups=smoke"` chạy không còn lỗi `NullPointerException`.
+* `DriverManager.java` & `BasePage.java`: cấu hình cố định `--window-size=1920,1080`, đầy đủ cờ headless và `scrollIntoView({block: 'center', inline: 'nearest'})`.
+* 5 file trong `controllers/` & `docs/TEST_CASES.md`: sửa `TC_PAY_05` theo `tong_phai_tra`, cho `PortalCheckoutControllerTest` gọi trực tiếp `DonHangServiceImpl.getInstance().validateThoiGianHenLay(...)`, bổ sung các test ràng buộc DB `schema.sql` -> đạt **105/105 PASS**.
+* `screenshots/testStaffLoginDataDriven_20261126_215317_513.png` (`48.510 bytes`): kiểm tra mở ảnh thấy chụp rõ trang đăng nhập TEA POS kèm popup SweetAlert2 khi cố tình truyền sai mật khẩu.

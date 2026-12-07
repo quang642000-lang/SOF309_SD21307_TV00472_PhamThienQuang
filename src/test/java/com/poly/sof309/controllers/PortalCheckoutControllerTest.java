@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * =========================================================================
  * [Y3] UNIT TEST CHO PHÂN HỆ ĐẶT HÀNG TRỰC TUYẾN CLICK & COLLECT (PORTAL)
- * Dự án: TEA POS SYSTEM - O2O & CLICK & COLLECT ENTERPRISE
+ * Dự án: Hệ thống bán hàng TEA POS
  * Sinh viên: Phạm Thiện Quang - MSSV: TV00472 - Lớp: SD21307
  * Bám sát kịch bản: TC_CART_01 đến TC_CART_04 trong docs/TEST_CASES.md
  * =========================================================================

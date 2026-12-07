@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * =========================================================================
  * [Y3] UNIT TEST CHO PHÂN HỆ KHUYẾN MÃI & VOUCHER GIẢM GIÁ (VOUCHER MODULE)
- * Dự án: TEA POS SYSTEM - O2O & CLICK & COLLECT ENTERPRISE
+ * Dự án: Hệ thống bán hàng TEA POS
  * Sinh viên: Phạm Thiện Quang - MSSV: TV00472 - Lớp: SD21307
  * Bám sát kịch bản: TC_VOUCHER_01 đến TC_VOUCHER_03 trong docs/TEST_CASES.md
  * =========================================================================
@@ -140,7 +140,7 @@ public class VoucherControllerTest {
     }
 
     @Test
-    @DisplayName("TC_VOUCHER_DB_03: Chốt chặn cập nhật và xóa Soft/Hard Delete trong VoucherController")
+    @DisplayName("TC_VOUCHER_DB_03: Kiểm tra ràng buộc cập nhật và Soft/Hard Delete trong VoucherController")
     public void testAdminVoucherUpdateAndDeleteIntegrityGuards() {
         long now = System.currentTimeMillis();
         Timestamp start = new Timestamp(now);
@@ -171,7 +171,7 @@ public class VoucherControllerTest {
 
     @Test
     @Timeout(value = 2, unit = TimeUnit.SECONDS)
-    @DisplayName("TC_VOUCHER_PERF: Xử lý 10.000 phép tính chiết khấu voucher siêu tốc dưới 2 giây")
+    @DisplayName("TC_VOUCHER_PERF: Xử lý 10.000 phép tính chiết khấu voucher hoàn thành dưới 2 giây")
     public void testVoucherCalculationPerformance() {
         for (int i = 0; i < 10000; i++) {
             int discount = calculateVoucherDiscount(250000, 2, 15, 30000, 100000);
@@ -208,7 +208,7 @@ public class VoucherControllerTest {
                 discount = giamToiDa;
             }
         }
-        // Chốt chặn an toàn: Tiền giảm không bao giờ vượt quá tổng tiền hàng
+        // Ràng buộc an toàn: tiền giảm không vượt quá tổng tiền hàng
         if (discount > tongDonHang) {
             discount = tongDonHang;
         }
