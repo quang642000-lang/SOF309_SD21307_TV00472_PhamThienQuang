@@ -31,26 +31,43 @@ public class ProductPage extends BasePage {
     private final By txtDisplayOrder = By.id("thuTuHienThi");
     private final By txtDescription = By.id("moTa");
     private final By sizeCheckboxes = By.cssSelector("#sizesConfigTableBody input.size-check");
-    private final By btnSaveProduct = By.xpath("//form[@id='productForm']//button[@type='submit']");
+    private final By btnSaveProduct = By.cssSelector("#productForm button[type='submit']");
 
     public ProductPage(WebDriver driver) {
         super(driver);
     }
 
-    // Dynamic locators đóng gói nội bộ theo tên sản phẩm
+    // Dynamic locators đóng gói nội bộ theo tên sản phẩm (dùng chung prefix + escape dấu nháy đơn)
+    private String escapeXpathLiteral(String value) {
+        if (!value.contains("'")) {
+            return "'" + value + "'";
+        }
+        String[] parts = value.split("'", -1);
+        StringBuilder sb = new StringBuilder("concat(");
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) {
+                sb.append(",\"'\",");
+            }
+            sb.append("'").append(parts[i]).append("'");
+        }
+        return sb.append(")").toString();
+    }
+
+    private String productRowXpath(String productName) {
+        return "//tbody[@id='productTableBody']//tr[contains(@class,'product-row') and @data-tensp="
+                + escapeXpathLiteral(productName) + "]";
+    }
+
     private By rowByProductName(String productName) {
-        return By.xpath("//tbody[@id='productTableBody']//tr[contains(@class,'product-row') and @data-tensp='"
-                + productName + "']");
+        return By.xpath(productRowXpath(productName));
     }
 
     private By editBtnByProductName(String productName) {
-        return By.xpath("//tbody[@id='productTableBody']//tr[contains(@class,'product-row') and @data-tensp='"
-                + productName + "']//a[contains(@href,'action=edit')]");
+        return By.xpath(productRowXpath(productName) + "//a[contains(@href,'action=edit')]");
     }
 
     private By deleteBtnByProductName(String productName) {
-        return By.xpath("//tbody[@id='productTableBody']//tr[contains(@class,'product-row') and @data-tensp='"
-                + productName + "']//button[contains(@class,'btn-action-delete')]");
+        return By.xpath(productRowXpath(productName) + "//button[contains(@class,'btn-action-delete')]");
     }
 
     // 3. Điều hướng

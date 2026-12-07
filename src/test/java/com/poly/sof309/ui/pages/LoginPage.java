@@ -13,7 +13,7 @@ public class LoginPage extends BasePage {
     // 1. Định nghĩa các Locator theo DOM thực tế của JSP
     private final By txtUsername = By.name("username");
     private final By txtPassword = By.name("password");
-    private final By btnLogin = By.xpath("//form//button[@type='submit']");
+    private final By btnLogin = By.cssSelector("form button[type='submit']");
     private final By brandBannerTitle = By.cssSelector(".brand-banner h4");
     private final By linkRegister = By.cssSelector("a[href*='/register']");
 

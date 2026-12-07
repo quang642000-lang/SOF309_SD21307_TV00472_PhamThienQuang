@@ -22,14 +22,17 @@ public class CrudTest extends BaseUiTest {
     private String createdProductName;
     private String updatedProductName;
 
-    @Test(groups = {"smoke", "regression"},
-            description = "Smoke: Đăng nhập Admin và hiển thị bảng danh sách sản phẩm")
-    public void testAdminProductListDisplayed() {
+    private ProductPage loginAsAdminAndInitProductPage() {
         LoginPage loginPage = new LoginPage(driver);
         loginPage.openStaffLogin(baseUrl);
         loginPage.loginAsAdminAndWait(ADMIN_USER, ADMIN_PASS);
+        return new ProductPage(driver);
+    }
 
-        ProductPage productPage = new ProductPage(driver);
+    @Test(groups = {"smoke", "regression"},
+            description = "Smoke: Đăng nhập Admin và hiển thị bảng danh sách sản phẩm")
+    public void testAdminProductListDisplayed() {
+        ProductPage productPage = loginAsAdminAndInitProductPage();
         productPage.openList(baseUrl);
 
         Assert.assertTrue(productPage.getVisibleRowCount() > 0,
@@ -60,11 +63,7 @@ public class CrudTest extends BaseUiTest {
     @Test(groups = "regression",
             description = "TC_PROD_02: Cảnh báo SweetAlert2 khi thêm sản phẩm thiếu kích cỡ")
     public void testCreateProductWithoutSizeShowsSwalWarning() {
-        LoginPage loginPage = new LoginPage(driver);
-        loginPage.openStaffLogin(baseUrl);
-        loginPage.loginAsAdminAndWait(ADMIN_USER, ADMIN_PASS);
-
-        ProductPage productPage = new ProductPage(driver);
+        ProductPage productPage = loginAsAdminAndInitProductPage();
         productPage.openCreateForm(baseUrl)
                 .enterProductName("Trà Test Thiếu Size")
                 .selectCategoryByIndex(1)
@@ -79,11 +78,7 @@ public class CrudTest extends BaseUiTest {
     @Test(groups = "regression",
             description = "TC_PROD_03: Chặn submit khi bỏ trống tên đồ uống")
     public void testCreateProductEmptyNameBlockedByHtml5Validation() {
-        LoginPage loginPage = new LoginPage(driver);
-        loginPage.openStaffLogin(baseUrl);
-        loginPage.loginAsAdminAndWait(ADMIN_USER, ADMIN_PASS);
-
-        ProductPage productPage = new ProductPage(driver);
+        ProductPage productPage = loginAsAdminAndInitProductPage();
         productPage.openCreateForm(baseUrl)
                 .selectCategoryByIndex(1)
                 .configureFirstAvailableSize(35000, "350ml")
@@ -101,11 +96,7 @@ public class CrudTest extends BaseUiTest {
     public void testCreateProductSuccess() {
         createdProductName = "Tra Sua TestNG " + System.currentTimeMillis();
 
-        LoginPage loginPage = new LoginPage(driver);
-        loginPage.openStaffLogin(baseUrl);
-        loginPage.loginAsAdminAndWait(ADMIN_USER, ADMIN_PASS);
-
-        ProductPage productPage = new ProductPage(driver);
+        ProductPage productPage = loginAsAdminAndInitProductPage();
         productPage.openList(baseUrl)
                 .clickAddNewProduct()
                 .createProduct(createdProductName, 1, 35000, "350ml",
@@ -122,11 +113,7 @@ public class CrudTest extends BaseUiTest {
     public void testEditProductSuccess() {
         updatedProductName = createdProductName + " Edited";
 
-        LoginPage loginPage = new LoginPage(driver);
-        loginPage.openStaffLogin(baseUrl);
-        loginPage.loginAsAdminAndWait(ADMIN_USER, ADMIN_PASS);
-
-        ProductPage productPage = new ProductPage(driver);
+        ProductPage productPage = loginAsAdminAndInitProductPage();
         productPage.openList(baseUrl)
                 .clickEditProduct(createdProductName)
                 .enterProductName(updatedProductName)
@@ -141,11 +128,7 @@ public class CrudTest extends BaseUiTest {
     @Test(groups = "regression", priority = 3, dependsOnMethods = {"testEditProductSuccess"},
             description = "TC_PROD_05: Hard Delete sản phẩm thử nghiệm sau khi sửa")
     public void testDeleteProductHardDeleteSuccess() {
-        LoginPage loginPage = new LoginPage(driver);
-        loginPage.openStaffLogin(baseUrl);
-        loginPage.loginAsAdminAndWait(ADMIN_USER, ADMIN_PASS);
-
-        ProductPage productPage = new ProductPage(driver);
+        ProductPage productPage = loginAsAdminAndInitProductPage();
         productPage.openList(baseUrl)
                 .deleteProductAndConfirm(updatedProductName);
 

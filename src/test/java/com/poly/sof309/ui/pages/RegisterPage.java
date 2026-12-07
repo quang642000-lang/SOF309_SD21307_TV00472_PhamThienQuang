@@ -18,7 +18,7 @@ public class RegisterPage extends BasePage {
     private final By txtPassword = By.id("password");
     private final By txtConfirmPassword = By.id("confirmPassword");
     private final By chkAgreeTerms = By.id("dongYDieuKhoan");
-    private final By btnRegister = By.xpath("//form[@id='registerForm']//button[@type='submit']");
+    private final By btnRegister = By.cssSelector("#registerForm button[type='submit']");
     private final By pageHeading = By.cssSelector(".register-card h3");
 
     public RegisterPage(WebDriver driver) {
